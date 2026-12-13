@@ -73,3 +73,35 @@ measured 0.35 over 2 years in testing. So:
 
 `report.md` (start here), `walk_forward.csv`, `wf_confirmed.csv`, `wf_candidates.csv`,
 `walk_forward_daily_pnl.csv`, `summary.csv` (single 60/40 split), `all_runs.csv` (every combination).
+
+## Order-flow strategies from Databento MBO data
+
+```bash
+pip install databento pyarrow
+python3 of_run.py /path/to/ES_MBO            # builds of_1m.parquet from every MBO file found, then runs
+python3 of_build.py /path/to/ES_MBO --inspect # just list the files found and show sample records
+```
+
+`of_build.py` streams every MBO file (`*.dbn` / `*.dbn.zst`, any folder depth) in 2M-record chunks, keeps
+outright ES contracts only (spreads dropped), skips book-snapshot records, and writes one row per
+contract-minute: trade OHLC and volume, aggressive buy/sell volume, large-print (>= 20 lots) buy/sell volume,
+and resting-order adds/cancels within 5 ticks of the last trade on each side. Each file's result is cached in
+`.of_cache/`, so an interrupted run picks up where it stopped. Input files are only read.
+
+`of_run.py` trades the front contract (previous session's volume leader) during regular hours, flat by the
+close, on 1/5/15-minute bars, and judges every family by walk-forward with the same costs and statistics as
+`run_all.py`:
+
+| Strategy | Idea |
+|---|---|
+| delta_momentum | strong net aggressive buying/selling -> go with it |
+| delta_fade | extreme aggression -> exhaustion, trade against it |
+| divergence | new low with positive delta (or new high with negative delta) -> reversal |
+| absorption | heavy aggression that fails to move price -> trade with the passive side |
+| liquidity | net resting bids vs asks being added near price -> follow |
+| big_trades | net aggressive volume from large prints -> follow |
+| flow_trend | cumulative delta above its average and price above VWAP -> long (mirror short) |
+| open_delta | net delta in the first 15/30/60 minutes -> hold that direction to the close |
+
+Tested on synthetic MBO: a planted flow-predicts-price effect was found in the right families
+(momentum / large prints / flow trend, with fades losing), and two no-edge datasets gave 0 confirmed, 0 candidates.

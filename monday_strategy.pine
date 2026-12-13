@@ -1,0 +1,58 @@
+//@version=6
+strategy("ES Monday Session Long", overlay = true,
+     default_qty_type = strategy.fixed, default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 2.25,
+     slippage = 1, process_orders_on_close = false, initial_capital = 100000,
+     margin_long = 0, margin_short = 0)
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ES / MES "Monday session" long.
+// Tested rule: buy at the Sunday 18:00 ET Globex open, sell at Monday's close.
+// Never holds over the weekend. One contract per trade (change in Properties).
+//
+// Chart: ES1! or MES1!, intraday (1-15 min), default full electronic session.
+// The entry order is sent on Friday's final bar so it fills at the Sunday 18:00 open.
+// If Friday had no session (e.g. holiday), it enters on the first Sunday-evening bar
+// instead (fills one bar later). On holiday Mondays (Globex halts ~13:00 ET) it exits
+// on the last bar before the halt.
+// Margin is set to 0 so TradingView does not reject the order for lack of capital;
+// size the position yourself.
+// ─────────────────────────────────────────────────────────────────────────────
+
+TZ = "America/New_York"
+exitMode  = input.string("Monday 4:00pm ET", "Exit", options = ["Monday 4:00pm ET", "Monday 5:00pm ET session close (as backtested)"])
+stopPts   = input.float(0.0, "Disaster stop (points, 0 = off)", minval = 0, step = 0.25, tooltip = "Not part of the tested strategy. 0 matches the backtest.")
+startDate = input.time(timestamp("2024-01-01T00:00:00"), "Start date")
+showBg    = input.bool(true, "Shade bars while in a trade")
+
+dowNY    = dayofweek(time, TZ)
+isSunEve = dowNY == dayofweek.sunday and hour(time, TZ) >= 18
+isMonET  = dowNY == dayofweek.monday
+hmClose  = hour(time_close, TZ) * 60 + minute(time_close, TZ)
+flat     = strategy.position_size == 0
+inRange  = time >= startDate
+
+// one trade per weekend
+var bool tradedThisWeek = false
+if dowNY >= dayofweek.tuesday and dowNY <= dayofweek.thursday
+    tradedThisWeek := false
+
+// Entry
+enterOnFriClose = session.islastbar and dayofweek(time_close, TZ) == dayofweek.friday
+enterLate       = isSunEve
+if inRange and flat and not tradedThisWeek and (enterOnFriClose or enterLate)
+    strategy.entry("Mon L", strategy.long)
+    tradedThisWeek := true
+
+// Optional disaster stop
+if strategy.position_size > 0 and stopPts > 0
+    strategy.exit("Stop", "Mon L", stop = strategy.position_avg_price - stopPts)
+
+// Exit (orders fill at the next bar's open)
+exit16  = exitMode == "Monday 4:00pm ET" and isMonET and hmClose >= 16 * 60
+exitEnd = isMonET and session.islastbar          // 17:00 close, or holiday halt
+stale   = not isSunEve and not isMonET and dowNY != dayofweek.friday
+if strategy.position_size > 0 and (exit16 or exitEnd or stale)
+    strategy.close("Mon L", comment = "Mon exit")
+
+bgcolor(showBg and strategy.position_size > 0 ? color.new(color.green, 88) : na)
