@@ -283,11 +283,11 @@ def main():
         size = os.path.getsize(f)
         print(f"  {schema:12s} {size/1e9:8.2f} GB  {s.date() if s is not None else '?'} -> "
               f"{e.date() if e is not None else '?'}  {f}")
-        if schema in ("mbo", "mbo?"):
+        if schema in ("mbo", "mbo?", "trades", "tbbo"):
             mbo.append((s if s is not None else pd.Timestamp.min.tz_localize("UTC"), f))
             total += size
     mbo.sort()
-    print(f"MBO files: {len(mbo)}, {total/1e9:,.1f} GB")
+    print(f"Order-flow files (mbo/trades/tbbo): {len(mbo)}, {total/1e9:,.1f} GB")
     if a.inspect or not mbo:
         if not mbo:
             print("No MBO files found. Point this at the folder holding the MBO download.")
