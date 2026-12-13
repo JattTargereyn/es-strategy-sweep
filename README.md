@@ -19,6 +19,21 @@ python3 run_all.py /path/to/es_data.csv --tz America/Chicago
 - Data should be back-adjusted continuous (or at least roll-gap-free); raw front-month splices create
   fake gaps at each roll that some strategies will "trade".
 
+## Preparing Databento / per-contract data
+
+If your bars are per-contract (e.g. Databento `ohlcv-1m` with several `symbol`s, spreads, DBN files),
+build one back-adjusted front-month series first (input is only read; output is gitignored):
+
+```bash
+python3 prepare_es.py /path/to/es_1m --inspect          # describe files, columns, symbols
+python3 prepare_es.py /path/to/es_1m --out es_1m_continuous.csv
+python3 run_all.py es_1m_continuous.csv --tz UTC --out results
+```
+
+It drops spreads, rolls on prior-session volume, Panama back-adjusts at each roll, writes UTC timestamps,
+and prints sanity checks (bars/session, price range, largest 1-minute moves, each roll's gap).
+DBN input needs `pip install databento`.
+
 ## What it tests
 
 | Group | Strategies | Timeframes |
