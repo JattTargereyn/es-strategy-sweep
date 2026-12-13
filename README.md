@@ -105,3 +105,15 @@ close, on 1/5/15-minute bars, and judges every family by walk-forward with the s
 
 Tested on synthetic MBO: a planted flow-predicts-price effect was found in the right families
 (momentum / large prints / flow trend, with fades losing), and two no-edge datasets gave 0 confirmed, 0 candidates.
+
+## 0DTE SPX options (Databento cbbo-1m)
+
+```bash
+python3 odte_run.py /path/to/spx_options
+```
+
+Finds every cbbo-1m file, keeps same-day-expiry SPXW options, derives the SPX level from put-call parity,
+and backtests iron condors, put/call credit spreads, iron flies and long straddles at 7 entry times, several
+deltas, wing widths and stop levels. Fills at the real bid/ask, $1/contract/side, cash settlement at the
+close. Judged by monthly walk-forward with bootstrap p-values, plus worst-day and CVaR tail stats.
+Validated on synthetic quotes: overpriced options -> seller strategies confirmed; fairly priced -> nothing.
